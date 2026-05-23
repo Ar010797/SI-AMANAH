@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isRole(role) {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return isRole('admin') || isRole('tu');
+    }
+
+    function isKepsek() {
+      return isRole('kepsek');
+    }
+
+    function isSiswa() {
+      return isRole('siswa');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Students Collection Rules
+    match /students/{studentId} {
+      allow get: if isSignedIn() && (
+        isAdmin() || 
+        isKepsek() || 
+        (isSiswa() && getUserData().studentId == studentId)
+      );
+      
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        isKepsek()
+      );
+
+      allow create: if isSignedIn() && isAdmin() && isValidId(studentId) && (
+        let data = request.resource.data;
+        data.keys().hasAll(['id', 'name', 'grade', 'parentName', 'parentPhone', 'sppStatus', 'outstandingMonths']) &&
+        data.keys().size() <= 12 &&
+        data.id == studentId &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.grade is string && data.grade.size() > 0 && data.grade.size() <= 30 &&
+        data.parentName is string && data.parentName.size() > 0 && data.parentName.size() <= 100 &&
+        data.parentPhone is string && data.parentPhone.size() > 0 && data.parentPhone.size() <= 20 &&
+        data.sppStatus is string && (data.sppStatus == 'Lunas' || data.sppStatus == 'Menunggak') &&
+        data.outstandingMonths is int && data.outstandingMonths >= 0
+      );
+
+      allow update: if isSignedIn() && isAdmin() && (
+        let incoming = request.resource.data;
+        let existing = resource.data;
+        incoming.id == existing.id &&
+        incoming.name is string && incoming.name.size() > 0 && incoming.name.size() <= 100 &&
+        incoming.grade is string &&
+        incoming.parentName is string &&
+        incoming.parentPhone is string &&
+        incoming.sppStatus is string && (incoming.sppStatus == 'Lunas' || incoming.sppStatus == 'Menunggak') &&
+        incoming.outstandingMonths is int && incoming.outstandingMonths >= 0
+      );
+
+      allow delete: if isSignedIn() && isAdmin();
+    }
+
+    // Transactions Collection Rules
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && (
+        isAdmin() || 
+        isKepsek() || 
+        (isSiswa() && resource.data.studentId == getUserData().studentId)
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        isKepsek() || 
+        (isSiswa() && resource.data.studentId == getUserData().studentId)
+      );
+
+      allow create: if isSignedIn() && isAdmin() && isValidId(transactionId) && (
+        let data = request.resource.data;
+        data.keys().hasAll(['id', 'studentId', 'studentName', 'amount', 'month', 'timestamp', 'recordedBy']) &&
+        data.id == transactionId &&
+        data.studentId is string &&
+        data.studentName is string &&
+        data.amount is number && data.amount > 0 &&
+        data.month is string &&
+        data.recordedBy is string
+      );
+
+      // Financial transactions are historical records and cannot be updated or deleted in our system to preserve fiscal integrity
+      allow update, delete: if false;
+    }
+
+    // Users Collection Rules
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin() || isKepsek());
+      
+      // Allow users to create their own claims only if assigning correct uid, and they cannot self-assign admin/kepsek roles
+      allow create: if isSignedIn() && request.auth.uid == userId && (
+        let data = request.resource.data;
+        data.uid == userId &&
+        data.email == request.auth.token.email &&
+        data.role == 'siswa' // default signup is self-registered as student only unless updated by existing admin
+      );
+
+      // Only admins can change user roles
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          request.auth.uid == userId && 
+          request.resource.data.role == resource.data.role && // cannot escalate role
+          request.resource.data.uid == resource.data.uid
+        )
+      );
+
+      allow delete: if isSignedIn() && isAdmin();
+    }
+  }
+}

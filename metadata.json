@@ -1,0 +1,6 @@
+{
+  "name": "SI-AMANAH Miftahussalam",
+  "description": "Sistem Informasi Akademik dan Manajemen Keuangaan Madrasah Miftahussalam",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

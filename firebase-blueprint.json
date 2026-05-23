@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "student": {
+      "title": "student",
+      "description": "Represents a student in Madrasah Miftahussalam with their demographic and payment status data",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the student"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the student"
+        },
+        "grade": {
+          "type": "string",
+          "description": "Grade/Class of the student, e.g. Kelas 1 to Kelas 9"
+        },
+        "gender": {
+          "type": "string",
+          "description": "Laki-laki or Perempuan"
+        },
+        "parentName": {
+          "type": "string",
+          "description": "Parent or guardian name for WhatsApp notifications"
+        },
+        "parentPhone": {
+          "type": "string",
+          "description": "WhatsApp and phone number of the parent starting with country code"
+        },
+        "sppStatus": {
+          "type": "string",
+          "description": "Status of current month SPP payment: Lunas or Menunggak"
+        },
+        "outstandingMonths": {
+          "type": "integer",
+          "description": "Number of unpaid SPP months (0 is Lunas, 1 is Menunggak 1 bulan, >=2 is Menunggak >= 2 bulan)"
+        },
+        "history": {
+          "type": "array",
+          "description": "List of SPP months paid"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last modification"
+        }
+      },
+      "required": ["id", "name", "grade", "parentName", "parentPhone", "sppStatus"]
+    },
+    "transaction": {
+      "title": "transaction",
+      "description": "Represents a financial transaction for SPP or other fees paid by a student",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique transaction identifier"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "The target student associated with this payment"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Name of student for quick reporting list"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total payment amount in IDR"
+        },
+        "month": {
+          "type": "string",
+          "description": "The specific month for which payment is made, e.g. Mei 2026"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of payment transaction"
+        },
+        "recordedBy": {
+          "type": "string",
+          "description": "Admin or TU user who verified and recorded the transaction"
+        },
+        "waSentStatus": {
+          "type": "boolean",
+          "description": "Indicates whether the WhatsApp notification stub was fired successfully"
+        }
+      },
+      "required": ["id", "studentId", "amount", "month", "timestamp", "recordedBy"]
+    },
+    "user_claims": {
+      "title": "user_claims",
+      "description": "Role mapping stored securely for Madrasah administrators, principals, and students",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "User identifier from Firebase Authentication"
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user"
+        },
+        "role": {
+          "type": "string",
+          "description": "The user role: admin, kepsek, or siswa"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Associated student ID if the role is siswa"
+        }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "students/{studentId}": {
+      "schema": "student",
+      "description": "Collection of all students in SD/MI (1-6) and MTs (7-9)"
+    },
+    "transactions/{transactionId}": {
+      "schema": "transaction",
+      "description": "History of verified SPP payment records"
+    },
+    "users/{userId}": {
+      "schema": "user_claims",
+      "description": "Stores user roles and claims synced securely"
+    }
+  }
+}
