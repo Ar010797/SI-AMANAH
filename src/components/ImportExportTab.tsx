@@ -14,7 +14,7 @@ import {
   Calendar
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { Student, SchoolProfile } from '../types';
+import { Student, SchoolProfile, calculateOkpTarget, calculateOkpYearlyRate } from '../types';
 
 interface ImportExportTabProps {
   onImportSuccess: (importedStudents: Student[]) => void;
@@ -41,6 +41,7 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
         'Jumlah Bulan Menunggak (0 jika lunas)': 0,
         'Nominal SPP Perbulan': 250000,
         'OKP Terbayar': 1250000,
+        'Tunggakan OKP (Berapa Tahun)': 0,
         'Pengembangan Terbayar': 2000000
       },
       {
@@ -54,6 +55,7 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
         'Jumlah Bulan Menunggak (0 jika lunas)': 2,
         'Nominal SPP Perbulan': 200000,
         'OKP Terbayar': 0,
+        'Tunggakan OKP (Berapa Tahun)': 2,
         'Pengembangan Terbayar': 500000
       }
     ];
@@ -129,6 +131,17 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
           if (rawOkp !== undefined && rawOkp !== null && rawOkp !== '') {
             const parsedOkp = Number(String(rawOkp).replace(/[^0-9]/g, ''));
             if (!isNaN(parsedOkp)) okpPaid = parsedOkp;
+          } else {
+             // Calculate okpPaid from 'Tunggakan OKP (Berapa Tahun)' if okpPaid is empty
+             const rawYears = row['Tunggakan OKP (Berapa Tahun)'] || row['Jumlah Tahun Tunggakan OKP'];
+             if (rawYears !== undefined && rawYears !== null && rawYears !== '') {
+               const parsedYears = Number(String(rawYears).replace(/[^0-9]/g, ''));
+               if (!isNaN(parsedYears)) {
+                  const target = calculateOkpTarget(grade);
+                  const rate = calculateOkpYearlyRate(grade);
+                  okpPaid = Math.max(0, target - (parsedYears * rate));
+               }
+             }
           }
 
           let devPaid = 0;

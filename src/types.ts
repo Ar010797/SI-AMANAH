@@ -85,3 +85,22 @@ export const MONTHS_LIST = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
+
+export const calculateOkpTarget = (grade: string): number => {
+  if (!grade || !grade.includes('Kelas')) return 0;
+  const gradeNum = parseInt(grade.split(' ')[1]);
+  if (isNaN(gradeNum)) return 0;
+  
+  if (gradeNum <= 6) {
+    return gradeNum * 500000;
+  } else {
+    return (gradeNum - 6) * 1250000;
+  }
+};
+
+export const calculateOkpYearlyRate = (grade: string): number => {
+  if (!grade || !grade.includes('Kelas')) return 0;
+  const gradeNum = parseInt(grade.split(' ')[1]);
+  if (isNaN(gradeNum)) return 0;
+  return gradeNum <= 6 ? 500000 : 1250000;
+};

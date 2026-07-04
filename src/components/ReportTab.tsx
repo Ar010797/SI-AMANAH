@@ -6,7 +6,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { Student, SchoolProfile } from '../types';
+import { Student, SchoolProfile, calculateOkpTarget, calculateOkpYearlyRate } from '../types';
 
 interface ReportTabProps {
   students: Student[];
@@ -164,7 +164,8 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
       const activeSppFee = s.customSppFee || schoolProfile.sppFee;
       const tunggakanSPP = s.outstandingMonths * activeSppFee;
       
-      const okpTarget = (s.grade.includes('Kelas') && parseInt(s.grade.split(' ')[1]) <= 6) ? 500000 : 1250000;
+      const okpTarget = calculateOkpTarget(s.grade);
+      const okpRate = calculateOkpYearlyRate(s.grade);
       const okpPaid = s.okpPaid || 0;
       const tunggakanOKP = Math.max(0, okpTarget - okpPaid);
 
@@ -190,6 +191,7 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
         tunggakanSPP,
         okpPaid,
         tunggakanOKP,
+        Math.ceil(tunggakanOKP / (okpRate || 1)),
         devPaid,
         tunggakanDev,
         totalHutangSiswa
@@ -217,6 +219,7 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
         'Total Tunggakan SPP (Rp)',
         'OKP Terbayar (Rp)',
         'Sisa Hutang OKP (Rp)',
+        'Tunggakan OKP (Berapa Tahun)',
         'Pengembangan Terbayar (Rp)',
         'Sisa Hutang Pengembangan (Rp)',
         'Total Keseluruhan Piutang Siswa (Rp)'
@@ -227,19 +230,19 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
     const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
     
     worksheet['!merges'] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } },
-      { s: { r: 3, c: 0 }, e: { r: 3, c: 12 } },
-      { s: { r: 4, c: 0 }, e: { r: 4, c: 12 } },
-      { s: { r: 5, c: 0 }, e: { r: 5, c: 12 } },
-      { s: { r: 6, c: 0 }, e: { r: 6, c: 12 } },
-      { s: { r: 7, c: 0 }, e: { r: 7, c: 12 } }
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 13 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 13 } },
+      { s: { r: 3, c: 0 }, e: { r: 3, c: 13 } },
+      { s: { r: 4, c: 0 }, e: { r: 4, c: 13 } },
+      { s: { r: 5, c: 0 }, e: { r: 5, c: 13 } },
+      { s: { r: 6, c: 0 }, e: { r: 6, c: 13 } },
+      { s: { r: 7, c: 0 }, e: { r: 7, c: 13 } }
     ];
 
     worksheet['!cols'] = [
       { wch: 5 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, 
       { wch: 25 }, { wch: 18 }, { wch: 20 }, { wch: 22 }, 
-      { wch: 20 }, { wch: 20 }, { wch: 25 }, { wch: 25 }, { wch: 30 }
+      { wch: 20 }, { wch: 20 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 30 }
     ];
 
     const workbook = XLSX.utils.book_new();

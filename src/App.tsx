@@ -23,7 +23,7 @@ import {
   FileText,
   FileSpreadsheet
 } from 'lucide-react';
-import { UserRole, Student, UserSession, SchoolProfile } from './types';
+import { UserRole, Student, UserSession, SchoolProfile, calculateOkpTarget } from './types';
 import { INITIAL_STUDENTS } from './data/mockData';
 
 // Modular Component Imports
@@ -495,7 +495,7 @@ export default function App() {
         let isLunas = false;
         let sisa = 0;
         if (transactionLog.type.includes('OKP')) {
-          const target = (s.grade.includes('Kelas') && parseInt(s.grade.split(' ')[1]) <= 6) ? 500000 : 1250000;
+          const target = calculateOkpTarget(s.grade);
           const currentPaid = updatedFields.okpPaid || s.okpPaid || 0;
           isLunas = currentPaid >= target;
           sisa = Math.max(0, target - currentPaid);

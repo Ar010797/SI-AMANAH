@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, ChevronDown, CheckCircle, AlertCircle, Save, X } from 'lucide-react';
-import { Student } from '../types';
+import { Student, calculateOkpTarget } from '../types';
 
 interface NewTransactionTabProps {
   students: Student[];
@@ -264,7 +264,7 @@ export default function NewTransactionTab({ students, onVerifyPaymentSubmit, onS
                     </div>
                     {paymentType === 'okp' && (
                       <p className="text-[10px] text-slate-500 font-bold">
-                        Sisa Tunggakan OKP saat ini: Rp {Math.max(0, (selectedStudent.grade.includes('Kelas') && parseInt(selectedStudent.grade.split(' ')[1]) <= 6 ? 500000 : 1250000) - (selectedStudent.okpPaid || 0)).toLocaleString('id-ID')}
+                        Sisa Tunggakan OKP saat ini: Rp {Math.max(0, calculateOkpTarget(selectedStudent.grade) - (selectedStudent.okpPaid || 0)).toLocaleString('id-ID')}
                       </p>
                     )}
                     {paymentType === 'dev' && (
