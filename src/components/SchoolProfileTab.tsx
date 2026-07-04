@@ -22,13 +22,17 @@ interface SchoolProfileTabProps {
   onUpdateProfile: (updated: SchoolProfile) => void;
   currentUserRole: UserRole;
   showToast: (msg: string, type: 'success' | 'info' | 'error') => void;
+  onResetData?: () => void;
+  onNextAcademicYear?: () => void;
 }
 
 export default function SchoolProfileTab({ 
   profile, 
   onUpdateProfile, 
   currentUserRole, 
-  showToast 
+  showToast,
+  onResetData,
+  onNextAcademicYear
 }: SchoolProfileTabProps) {
   
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -523,6 +527,42 @@ export default function SchoolProfileTab({
               </div>
             </div>
 
+            {/* Manajemen Data (Admin Only) */}
+            {!isReadOnly && (
+              <div className="bg-rose-50/50 border border-rose-200/60 p-5 rounded-2xl space-y-4 mt-6">
+                <div className="flex items-center space-x-2 pb-2 border-b border-rose-200/50">
+                  <ShieldAlert className="w-4 h-4 text-rose-600" />
+                  <h3 className="text-xs font-black tracking-widest text-rose-700 uppercase">Manajemen Data (Bahaya)</h3>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <p className="text-[10px] text-slate-600 font-medium leading-relaxed">
+                      <strong className="text-rose-700">Kenaikan Kelas & Ganti Tahun Pelajaran:</strong><br />
+                      Menaikkan tingkat kelas semua siswa secara otomatis (Kelas 1 jadi Kelas 2 dst) dan mereset tagihan SPP, OKP & Pengembangan. Data tahun sebelumnya akan dibackup sesuai Tahun Pelajaran saat ini.
+                    </p>
+                    <button
+                      onClick={onNextAcademicYear}
+                      className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-sm transition-all"
+                    >
+                      Proses Kenaikan Kelas
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[10px] text-slate-600 font-medium leading-relaxed">
+                      <strong className="text-rose-700">Reset Semua Data Siswa:</strong><br />
+                      Menghapus seluruh data siswa dari database secara permanen. Profil sekolah tidak akan terhapus. Pastikan Anda telah mengunduh backup excel.
+                    </p>
+                    <button
+                      onClick={onResetData}
+                      className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-sm transition-all"
+                    >
+                      Reset Data Siswa (Kosongkan)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            
             {/* Quick Helper Tips */}
             <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl text-[10px] text-slate-500 mt-4 leading-relaxed space-y-2">
               <span className="font-extrabold text-slate-700 uppercase tracking-wider flex items-center space-x-1">

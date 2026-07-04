@@ -19,7 +19,9 @@ import {
   Shield,
   HelpCircle,
   Menu,
-  MenuSquare
+  MenuSquare,
+  FileText,
+  FileSpreadsheet
 } from 'lucide-react';
 import { UserRole, Student, UserSession, SchoolProfile } from './types';
 import { INITIAL_STUDENTS } from './data/mockData';
@@ -32,10 +34,12 @@ import StudentManageTab from './components/StudentManageTab';
 import StudentFormModal from './components/StudentFormModal';
 import ImportExportTab from './components/ImportExportTab';
 import FinancialTab from './components/FinancialTab';
-import WhatsappTab from './components/WhatsappTab';
+import ReportTab from './components/ReportTab';
 import FirebaseConfigTab from './components/FirebaseConfigTab';
 import SchoolProfileTab from './components/SchoolProfileTab';
 import GradualPaymentModal from './components/GradualPaymentModal';
+import SecondaryPaymentsModal from './components/SecondaryPaymentsModal';
+import NewTransactionTab from './components/NewTransactionTab';
 
 interface Toast {
   id: string;
@@ -86,6 +90,8 @@ export default function App() {
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [isGradualModalOpen, setIsGradualModalOpen] = useState(false);
   const [selectedGradualStudent, setSelectedGradualStudent] = useState<Student | null>(null);
+  const [isSecondaryModalOpen, setIsSecondaryModalOpen] = useState(false);
+  const [selectedSecondaryStudent, setSelectedSecondaryStudent] = useState<Student | null>(null);
   
   // Custom states for unified / consolidated payments and secure custom iframe-friendly deletion dialogs
   const [preselectedStudentId, setPreselectedStudentId] = useState<string | null>(null);
@@ -440,7 +446,13 @@ export default function App() {
           
           const receiptLink = generateReceiptLinkUrl(finalReceiptNo, s.id, paymentMonthLog, paymentAmountLog, transactionDate, s.name, s.parentName, s.grade);
 
-          const textMessage = `Assalamu'alaikum Warahmatullahi Wabarakatuh\n\nYang Terhormat Bapak/Ibu Wali dari Ananda *${s.name}* (Kelas/Tingkat ${s.grade}),\n\nAlhamdulillah, kami menginformasikan bahwa pencatatan SPP manual bertahap telah resmi diverifikasi oleh Bagian Keuangan *${schoolProfile.name}*.\n\nBerikut rincian tanda terima:\n• Nama Siswa: *${s.name}*\n• Kelas: *${s.grade}*\n• No. Kuitansi: *${finalReceiptNo}*\n• Tanggal Verifikasi: *${transactionDate}* (Otomatis & Otentik)\n• Pembayaran Alokasi: *${paymentMonthLog}*\n• Nominal Masuk: *Rp ${formattedAmount}*\n• Status: *Terverifikasi / Tercatat*\n\nUnduh Bukti Kuitansi Digital PDF:\n${receiptLink}\n\nJazakumullah Khairan Katsiran atas keikhlasan Bapak/Ibu demi kenyamanan kegiatan belajar-mengajar di sekolah kami. Semoga berkah melimpah senantiasa menyertai keluarga. Aamiin.\n\nWassalamu'alaikum Warahmatullahi Wabarakatuh\n\n-- Keuangan Sekolah, *${schoolProfile.name}*`;
+          const requiredSppFee = updatedFields.customSppFee || s.customSppFee || schoolProfile.sppFee;
+          const paidForMonth = updatedFields.monthlyPayments[paymentMonthLog] || 0;
+          const isLunasSpp = paidForMonth >= requiredSppFee;
+          const sisaKekurangan = Math.max(0, requiredSppFee - paidForMonth);
+          const statusTeksWA = isLunasSpp ? '*LUNAS*' : `*MENCICIL* (Kekurangan: Rp ${sisaKekurangan.toLocaleString('id-ID')})`;
+
+          const textMessage = `Assalamu'alaikum Warahmatullahi Wabarakatuh\n\nYang Terhormat Bapak/Ibu Wali dari Ananda *${s.name}* (Kelas/Tingkat ${s.grade}),\n\nAlhamdulillah, kami menginformasikan bahwa pencatatan SPP manual bertahap telah resmi diverifikasi oleh Bagian Keuangan *${schoolProfile.name}*.\n\nBerikut rincian tanda terima:\n• Nama Siswa: *${s.name}*\n• Kelas: *${s.grade}*\n• No. Kuitansi: *${finalReceiptNo}*\n• Tanggal Verifikasi: *${transactionDate}* (Otomatis & Otentik)\n• Pembayaran Alokasi: *${paymentMonthLog}*\n• Nominal Masuk: *Rp ${formattedAmount}*\n• Status: ${statusTeksWA}\n\nUnduh Bukti Kuitansi Digital PDF:\n${receiptLink}\n\nJazakumullah Khairan Katsiran atas keikhlasan Bapak/Ibu demi kenyamanan kegiatan belajar-mengajar di sekolah kami. Semoga berkah melimpah senantiasa menyertai keluarga. Aamiin.\n\nWassalamu'alaikum Warahmatullahi Wabarakatuh\n\n-- Keuangan Sekolah, *${schoolProfile.name}*`;
           
           dispatchWhatsAppNotif(s.parentPhone, textMessage, s.name);
           
@@ -461,6 +473,61 @@ export default function App() {
 
         setSelectedGradualStudent(nextStudent);
         return nextStudent;
+      }
+      return s;
+    });
+
+    saveToDisk(updated);
+  };
+
+  const handleSaveSecondaryPayment = (
+    studentId: string,
+    updatedFields: Partial<Student>,
+    transactionLog: { amount: number; type: string; date: string }
+  ) => {
+    if (userSession?.role !== 'admin') {
+      showToast('Akses ditolak: Hanya Admin/TU yang dapat mengesahkan administrasi.', 'error');
+      return;
+    }
+
+    const updated = students.map((s) => {
+      if (s.id === studentId) {
+        let isLunas = false;
+        let sisa = 0;
+        if (transactionLog.type.includes('OKP')) {
+          const target = (s.grade.includes('Kelas') && parseInt(s.grade.split(' ')[1]) <= 6) ? 500000 : 1250000;
+          const currentPaid = updatedFields.okpPaid || s.okpPaid || 0;
+          isLunas = currentPaid >= target;
+          sisa = Math.max(0, target - currentPaid);
+        } else if (transactionLog.type.includes('Pengembangan')) {
+          const target = s.developmentTarget || 2000000;
+          const currentPaid = updatedFields.developmentPaid || s.developmentPaid || 0;
+          isLunas = currentPaid >= target;
+          sisa = Math.max(0, target - currentPaid);
+        }
+
+        let statusText = isLunas ? '*LUNAS (Terverifikasi)*' : `*MENCICIL* (Sisa Kekurangan: Rp ${sisa.toLocaleString('id-ID')})`;
+
+        const finalReceiptNo = `MI-${transactionLog.type.includes('OKP') ? 'OKP' : 'DEV'}-${s.id}-${Date.now().toString().slice(-6)}`;
+        const receiptLink = generateReceiptLinkUrl(finalReceiptNo, s.id, transactionLog.type, transactionLog.amount, transactionLog.date, s.name, s.parentName, s.grade);
+        
+        const textMessage = `Assalamu'alaikum Warahmatullahi Wabarakatuh\n\nYang Terhormat Bapak/Ibu Wali dari Ananda *${s.name}* (Kelas/Tingkat ${s.grade}),\n\nAlhamdulillah, kami menginformasikan bahwa pembayaran Administrasi telah kami terima dan diverifikasi oleh Bagian Keuangan *${schoolProfile.name}*.\n\nBerikut rincian kuitansi pembayaran:\n• Nama Siswa: *${s.name}*\n• Kelas: *${s.grade}*\n• No. Kuitansi: *${finalReceiptNo}*\n• Tanggal Bayar: *${transactionLog.date}* (Otomatis & Otentik)\n• Jenis Tagihan: *${transactionLog.type}*\n• Jumlah Nominal: *Rp ${transactionLog.amount.toLocaleString('id-ID')}*\n• Status: ${statusText}\n\nLampiran Bukti Kuitansi Digital PDF:\n${receiptLink}\n\nJazakumullah Khairan Katsiran atas kesadaran Bapak/Ibu dalam memenuhi administrasi sekolah tepat waktu demi kesejahteraan santri dan siswa-siswi sekolah kami. Semoga menjadi timbangan amal terbaik di sisi Allah Subhanahu Wa Ta'ala. Aamiin.\n\nWassalamu'alaikum Warahmatullahi Wabarakatuh\n\n-- Keuangan Sekolah, *${schoolProfile.name}*`;
+        
+        dispatchWhatsAppNotif(s.parentPhone, textMessage, s.name);
+
+        setPaymentHistory((prev) => [
+          {
+            date: transactionLog.date,
+            amount: transactionLog.amount,
+            studentName: s.name + ` (${transactionLog.type})`
+          },
+          ...prev
+        ]);
+
+        return {
+          ...s,
+          ...updatedFields
+        };
       }
       return s;
     });
@@ -703,6 +770,51 @@ export default function App() {
     });
   };
 
+  // Reset all students
+  const handleResetData = () => {
+    if (window.confirm("PERINGATAN BAHAYA: Apakah Anda yakin ingin menghapus SELURUH data siswa? Tindakan ini tidak dapat dibatalkan! Pastikan Anda sudah mengunduh backup excel.")) {
+      const emptyList: Student[] = [];
+      saveToDisk(emptyList);
+      setStudents(emptyList);
+      showToast("Seluruh data siswa berhasil direset dan dikosongkan.", "success");
+    }
+  };
+
+  // Kenaikan Kelas & Ganti Tahun Pelajaran
+  const handleNextAcademicYear = () => {
+    const currentYearStr = new Date().getFullYear();
+    const prevYearStr = currentYearStr - 1;
+    const backupKey = `MI_STUDENTS_DB_${prevYearStr}_${currentYearStr}_${userSession?.email || 'global'}`;
+    
+    if (window.confirm("Apakah Anda yakin ingin menaikkan kelas semua siswa dan mereset tagihan SPP, OKP & Pengembangan untuk Tahun Pelajaran Baru? Data saat ini akan dicadangkan ke sistem.")) {
+      // Backup current data
+      localStorage.setItem(backupKey, JSON.stringify(students));
+      
+      const nextYearStudents = students.map(student => {
+        let nextGrade = student.grade;
+        // Parse grade number, e.g. "Kelas 1" -> "Kelas 2"
+        const match = student.grade.match(/Kelas\s*(\d+)/i);
+        if (match && match[1]) {
+          const nextNum = parseInt(match[1], 10) + 1;
+          nextGrade = `Kelas ${nextNum}`;
+        }
+        
+        return {
+          ...student,
+          grade: nextGrade,
+          paymentHistory: [],
+          sppStatus: 'Menunggak',
+          outstandingMonths: 1, // Start with 1 month default unverified
+          okpPaid: 0,
+          developmentPaid: 0
+        };
+      });
+      saveToDisk(nextYearStudents);
+      setStudents(nextYearStudents);
+      showToast("Berhasil melakukan proses kenaikan kelas dan reset tagihan. Data lama telah dicadangkan otomatis.", "success");
+    }
+  };
+
   // If splash is active, show animation
   if (isSplashActive) {
     return <Splash onComplete={() => setIsSplashActive(false)} />;
@@ -752,7 +864,7 @@ export default function App() {
           <div className="flex items-center justify-between no-print gap-4 pb-4 border-b border-slate-100">
             <span className="text-[10px] bg-emerald-50 text-emerald-800 font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-              Kuitansi SPP Resmi Digital
+              Kuitansi Resmi Digital
             </span>
             <div className="flex gap-2">
               <button
@@ -788,7 +900,7 @@ export default function App() {
               </div>
             )}
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight uppercase leading-none">
-              YAYASAN PENDIDIKAN ISLAM {activeSchoolName.toUpperCase()}
+              {activeSchoolName.toUpperCase()}
             </h1>
             <p className="text-[10px] text-slate-500 max-w-md mx-auto leading-normal">
               {activeAddress} • Telp: {activePhone}
@@ -806,7 +918,7 @@ export default function App() {
           {/* Document Title */}
           <div className="text-center space-y-1 relative z-10">
             <h2 className="text-sm font-black text-slate-900 tracking-wider uppercase underline">
-              KUITANSI SPP ELEKTRONIK (BUKTI DIGITAL)
+              KUITANSI RESMI ELEKTRONIK (BUKTI DIGITAL)
             </h2>
             <p className="text-[10px] font-mono text-slate-400 font-bold">
               No: {rData.receiptNo}
@@ -833,7 +945,11 @@ export default function App() {
             <div className="grid grid-cols-3 gap-1">
               <span className="text-slate-500 font-medium">Uraian Pembayaran</span>
               <span className="col-span-2 text-slate-800 font-bold border-b border-dashed border-slate-300 pb-0.5">
-                Sumbangan Pembinaan Pendidikan (SPP) Bulanan untuk: <strong className="text-emerald-700">{rMonths}</strong>
+                {(rMonths.includes('OKP') || rMonths.includes('Pengembangan')) ? (
+                  <>Tagihan Administrasi: <strong className="text-emerald-700">{rMonths}</strong></>
+                ) : (
+                  <>Sumbangan Pembinaan Pendidikan (SPP) Bulanan untuk: <strong className="text-emerald-700">{rMonths}</strong></>
+                )}
               </span>
             </div>
 
@@ -941,7 +1057,7 @@ export default function App() {
       </div>
 
       {/* Floating toast notification wrapper */}
-      <div className="fixed top-5 right-5 space-y-2 z-50 pointer-events-none w-full max-w-sm px-4">
+      <div className="fixed top-5 right-5 space-y-2 z-50 pointer-events-none w-full max-w-sm px-4 no-print">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -968,7 +1084,7 @@ export default function App() {
       </div>
 
       {/* Primary Navigation Topbar Header */}
-      <header className="relative bg-gradient-to-r from-[#064e40] to-emerald-800 text-white px-4 md:px-8 py-3.5 flex items-center justify-between border-b border-emerald-500/10 shadow-md z-20">
+      <header className="relative bg-gradient-to-r from-[#064e40] to-emerald-800 text-white px-4 md:px-8 py-3.5 flex items-center justify-between border-b border-emerald-500/10 shadow-md z-20 no-print">
         <div className="flex items-center space-x-3">
           <div className="bg-amber-500 p-1.5 rounded-xl text-emerald-950 shadow h-11 w-11 flex items-center justify-center overflow-hidden shrink-0">
             {schoolProfile.logo ? (
@@ -1016,7 +1132,7 @@ export default function App() {
       <div className="flex-1 flex flex-col md:flex-row relative z-10 w-full max-w-7xl mx-auto md:p-6 lg:p-8 gap-6">
         
         {/* Sidebar Nav Component */}
-        <aside className="w-full md:w-64 shrink-0 flex flex-col space-y-2 md:space-y-4 px-4 pt-4 md:px-0 md:pt-0">
+        <aside className="w-full md:w-64 shrink-0 flex flex-col space-y-2 md:space-y-4 px-4 pt-4 md:px-0 md:pt-0 no-print">
           
           <div className="bg-white rounded-2xl md:rounded-3xl border border-slate-200 p-2 md:p-3 shadow-sm space-y-1">
             <div className="text-[10px] text-slate-400 font-extrabold px-3 py-1.5 uppercase tracking-widest hidden md:block">
@@ -1034,6 +1150,19 @@ export default function App() {
             >
               <LayoutDashboard className="w-4.5 h-4.5 shrink-0" />
               <span>Ringkasan Dashboard</span>
+            </button>
+
+            {/* New Transaction Tab */}
+            <button
+              onClick={() => setActiveTab('new-transaction')}
+              className={`w-full flex items-center space-x-2.5 px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
+                activeTab === 'new-transaction'
+                  ? 'bg-gradient-to-r from-emerald-700 to-emerald-600 text-white shadow-md shadow-emerald-100'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+              }`}
+            >
+              <DollarSign className="w-4.5 h-4.5 shrink-0" />
+              <span>Transaksi Baru</span>
             </button>
 
             {/* Student List Grid Link */}
@@ -1077,17 +1206,17 @@ export default function App() {
               <span>Kas & Piutang SPP</span>
             </button>
 
-            {/* WhatsApp Integration Tab */}
+            {/* Report Tab */}
             <button
-              onClick={() => setActiveTab('whatsapp')}
+              onClick={() => setActiveTab('report')}
               className={`w-full flex items-center space-x-2.5 px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
-                activeTab === 'whatsapp'
+                activeTab === 'report'
                   ? 'bg-gradient-to-r from-emerald-700 to-emerald-600 text-white shadow-md shadow-emerald-100'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
               }`}
             >
-              <MessageSquare className="w-4.5 h-4.5 shrink-0" />
-              <span>Buku Hub & WhatsApp</span>
+              <FileSpreadsheet className="w-4.5 h-4.5 shrink-0" />
+              <span>Laporan Administrasi</span>
             </button>
 
             {/* Firebase Configurations */}
@@ -1152,6 +1281,15 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'new-transaction' && (
+            <NewTransactionTab
+              students={students}
+              onVerifyPaymentSubmit={handleVerifyMonthlyPayments}
+              onSaveSecondaryPayment={handleSaveSecondaryPayment}
+              showToast={showToast}
+            />
+          )}
+
           {activeTab === 'students' && (
             <StudentManageTab 
               students={activeStudentsList}
@@ -1168,6 +1306,10 @@ export default function App() {
               onDeleteStudent={handleDeleteStudent}
               onOpenAddModal={handleOpenAddModal}
               onDeleteAllInGrade={handleDeleteAllInGrade}
+              onOpenSecondaryModal={(student) => {
+                setSelectedSecondaryStudent(student);
+                setIsSecondaryModalOpen(true);
+              }}
             />
           )}
 
@@ -1187,15 +1329,10 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'whatsapp' && (
-            <WhatsappTab 
+          {activeTab === 'report' && (
+            <ReportTab 
               students={students}
-              onTriggerDirectWA={dispatchWhatsAppNotif}
               schoolProfile={schoolProfile}
-              preselectedStudentId={preselectedStudentId}
-              onClearPreselectedStudentId={() => setPreselectedStudentId(null)}
-              onVerifyPaymentSubmit={handleVerifyMonthlyPayments}
-              showToast={showToast}
             />
           )}
 
@@ -1226,6 +1363,20 @@ export default function App() {
         onSave={handleSaveStudent}
         editingStudent={editingStudent}
         schoolProfile={schoolProfile}
+      />
+
+      {/* Secondary Payments Overlay Modal */}
+      <SecondaryPaymentsModal
+        isOpen={isSecondaryModalOpen}
+        onClose={() => {
+          setIsSecondaryModalOpen(false);
+          setSelectedSecondaryStudent(null);
+        }}
+        student={selectedSecondaryStudent}
+        schoolProfile={schoolProfile}
+        onSaveSecondaryPayment={handleSaveSecondaryPayment}
+        onVerifyPaymentSubmit={handleVerifyMonthlyPayments}
+        showToast={showToast}
       />
 
       {/* Custom Iframe-Safe React Delete Student Confirmation Overlay Dialog */}
@@ -1339,9 +1490,48 @@ export default function App() {
             <div className="flex items-center justify-between no-print gap-4 pb-4 border-b border-slate-100">
               <span className="text-[10px] bg-emerald-50 text-emerald-800 font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-                Kuitansi SPP Resmi Digital
+                Kuitansi Resmi Digital
               </span>
               <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetStudent = students.find(x => x.name === activeReceiptPreview.studentName);
+                    if (!targetStudent) return;
+                    
+                    const isSecondary = activeReceiptPreview.months.includes('OKP') || activeReceiptPreview.months.includes('Pengembangan');
+                    const receiptLink = generateReceiptLinkUrl(activeReceiptPreview.receiptNo, targetStudent.id, activeReceiptPreview.months, activeReceiptPreview.amount, activeReceiptPreview.date, targetStudent.name, targetStudent.parentName, targetStudent.grade);
+                    
+                    const textMessage = `Assalamu'alaikum Warahmatullahi Wabarakatuh
+
+Yang Terhormat Bapak/Ibu Wali dari Ananda *${targetStudent.name}* (Kelas/Tingkat ${targetStudent.grade}),
+
+Alhamdulillah, kami menginformasikan bahwa pembayaran Administrasi telah kami terima dan diverifikasi oleh Bagian Keuangan *${schoolProfile.name}*.
+
+Berikut rincian kuitansi pembayaran:
+• Nama Siswa: *${targetStudent.name}*
+• Kelas: *${targetStudent.grade}*
+• No. Kuitansi: *${activeReceiptPreview.receiptNo}*
+• Tanggal Bayar: *${activeReceiptPreview.date}*
+• ${isSecondary ? 'Jenis Tagihan' : 'Pembayaran Bulan'}: *${activeReceiptPreview.months}*
+• Jumlah Nominal: *Rp ${activeReceiptPreview.amount.toLocaleString('id-ID')}*
+• Status: *LUNAS (Terverifikasi)*
+
+Lampiran Bukti Kuitansi Digital PDF:
+${receiptLink}
+
+Jazakumullah Khairan Katsiran atas kesadaran Bapak/Ibu dalam memenuhi administrasi sekolah tepat waktu demi kesejahteraan santri dan siswa-siswi sekolah kami. Semoga menjadi timbangan amal terbaik di sisi Allah Subhanahu Wa Ta'ala. Aamiin.
+
+Wassalamu'alaikum Warahmatullahi Wabarakatuh
+
+-- Keuangan Sekolah, *${schoolProfile.name}*`;
+                    
+                    dispatchWhatsAppNotif(targetStudent.parentPhone, textMessage, targetStudent.name);
+                  }}
+                  className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold text-xs px-4 py-2 rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                  Bagikan WA
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -1374,7 +1564,7 @@ export default function App() {
                 </div>
               )}
               <h1 className="text-xl font-extrabold text-slate-900 tracking-tight uppercase leading-none">
-                YAYASAN PENDIDIKAN ISLAM {schoolProfile.name.toUpperCase()}
+                {schoolProfile.name.toUpperCase()}
               </h1>
               <p className="text-[10px] text-slate-500 max-w-md mx-auto leading-normal">
                 {schoolProfile.address} • Telp: {schoolProfile.phone}
@@ -1392,7 +1582,7 @@ export default function App() {
             {/* Document Title */}
             <div className="text-center space-y-1 relative z-10">
               <h2 className="text-sm font-black text-slate-900 tracking-wider uppercase underline">
-                KUITANSI SPP ELEKTRONIK (BUKTI DIGITAL)
+                KUITANSI RESMI ELEKTRONIK (BUKTI DIGITAL)
               </h2>
               <p className="text-[10px] font-mono text-slate-400 font-bold">
                 No: {activeReceiptPreview.receiptNo}
@@ -1419,7 +1609,11 @@ export default function App() {
               <div className="grid grid-cols-3 gap-1">
                 <span className="text-slate-500 font-medium">Uraian Pembayaran</span>
                 <span className="col-span-2 text-slate-800 font-bold border-b border-dashed border-slate-300 pb-0.5">
-                  Sumbangan Pembinaan Pendidikan (SPP) Bulanan untuk: <strong className="text-emerald-700">{activeReceiptPreview.months}</strong>
+                  {(activeReceiptPreview.months.includes('OKP') || activeReceiptPreview.months.includes('Pengembangan')) ? (
+                    <>Tagihan Administrasi: <strong className="text-emerald-700">{activeReceiptPreview.months}</strong></>
+                  ) : (
+                    <>Sumbangan Pembinaan Pendidikan (SPP) Bulanan untuk: <strong className="text-emerald-700">{activeReceiptPreview.months}</strong></>
+                  )}
                 </span>
               </div>
 

@@ -37,6 +37,7 @@ interface StudentManageTabProps {
   onDeleteStudent: (id: string, name: string) => void;
   onOpenAddModal: () => void;
   onDeleteAllInGrade?: (grade: string) => void;
+  onOpenSecondaryModal: (student: Student) => void;
 }
 
 export default function StudentManageTab({
@@ -53,7 +54,8 @@ export default function StudentManageTab({
   onOpenEditModal,
   onDeleteStudent,
   onOpenAddModal,
-  onDeleteAllInGrade
+  onDeleteAllInGrade,
+  onOpenSecondaryModal
 }: StudentManageTabProps) {
 
   // Total calculated students
@@ -269,17 +271,16 @@ export default function StudentManageTab({
                           
                           {/* Payment Verification Trigger */}
                           {currentUserRole === 'admin' ? (
-                            <div className="flex gap-1.5">
+                            <div className="flex gap-1.5 flex-wrap justify-end">
                               <button
                                 type="button"
-                                onClick={() => onNavigateToVerification(student.id)}
-                                className="bg-amber-500 hover:bg-amber-600 text-slate-900 text-[11px] font-black py-1.5 px-3 rounded-lg flex items-center space-x-1 shadow-sm transition-all cursor-pointer border border-amber-400"
-                                title="Buka Gerbang Verifikasi Pembayaran SPP untuk siswa ini"
+                                onClick={() => onOpenSecondaryModal(student)}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[11px] font-black py-1.5 px-3 rounded-lg flex items-center space-x-1 shadow-sm transition-all cursor-pointer"
+                                title="Input Pembayaran (SPP, OKP, Pengembangan)"
                               >
                                 <Coins className="w-3.5 h-3.5" />
-                                <span>Verifikasi & Bayar SPP</span>
+                                <span>Input Pembayaran</span>
                               </button>
-
                               {student.sppStatus === 'Lunas' ? (
                                 <button
                                   type="button"

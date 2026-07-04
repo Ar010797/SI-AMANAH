@@ -25,6 +25,15 @@ export interface Student {
   paymentHistory: string[]; // List of SPP months paid (e.g., ["Mei 2026", "April 2026"])
   customSppFee?: number;
   monthlyPayments?: Record<string, number>;
+  
+  // OKP (Tahunan)
+  okpPaid?: number;
+  
+  // Uang Pengembangan
+  developmentTarget?: number;
+  developmentPaid?: number;
+  developmentHistory?: Array<{ date: string; amount: number }>;
+  
   createdAt?: string;
   updatedAt?: string;
 }

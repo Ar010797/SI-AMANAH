@@ -27,131 +27,6 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedRecapMonth, setSelectedRecapMonth] = useState('Mei 2026');
-
-  // Extract all unique months from students' payment histories
-  const getAllPaymentMonths = () => {
-    const monthsSet = new Set<string>();
-    monthsSet.add('Mei 2026'); // default
-    students.forEach(s => {
-      if (s.paymentHistory) {
-        s.paymentHistory.forEach(m => {
-          if (m && m.trim()) {
-            monthsSet.add(m.trim());
-          }
-        });
-      }
-    });
-    return Array.from(monthsSet).sort((a, b) => {
-      // Custom order based on month name if possible, or simple sorting
-      return b.localeCompare(a); 
-    });
-  };
-
-  // Monthly Recap Export for setoran ke atasan
-  const handleDownloadRecap = () => {
-    const fee = schoolProfile.sppFee;
-    
-    // Summary counters
-    let totalLunasCount = 0;
-    let totalMenunggakCount = 0;
-    let totalDanaMasuk = 0;
-    let totalTunggakan = 0;
-
-    const dataRows = students.map((s, index) => {
-      const activeFee = s.customSppFee || fee;
-      
-      // Determine if they paid for this month
-      const isPaid = s.paymentHistory?.includes(selectedRecapMonth);
-      let paidAmount = 0;
-      let billAmount = 0;
-      
-      if (isPaid) {
-        paidAmount = s.monthlyPayments?.[selectedRecapMonth] !== undefined 
-          ? s.monthlyPayments[selectedRecapMonth] 
-          : activeFee;
-        totalLunasCount++;
-        totalDanaMasuk += paidAmount;
-      } else {
-        billAmount = activeFee;
-        totalMenunggakCount++;
-        totalTunggakan += billAmount;
-      }
-
-      return {
-        'No': index + 1,
-        'NIS / ID': s.id,
-        'Nama Siswa': s.name,
-        'Tingkat Kelas': s.grade,
-        'Nominal SPP Perbulan': activeFee,
-        'Status Pembayaran': isPaid ? 'LUNAS (TERVERIFIKASI)' : 'BELUM BAYAR (MENUNGGAK)',
-        'Jumlah Setoran (Rp)': paidAmount,
-        'Sisa Tagihan (Rp)': billAmount,
-        'Nama Orang Tua / Wali': s.parentName,
-        'No WhatsApp': s.parentPhone
-      };
-    });
-
-    const workbook = XLSX.utils.book_new();
-
-    // Custom headers with school metadata
-    const sheetData = [
-      { 'No': `LAPORAN REKAPITULASI PELURUSAN SPP - ${schoolProfile.name.toUpperCase()}` },
-      { 'No': `Bulan Tagihan: ${selectedRecapMonth}` },
-      { 'No': `Alamat Sekolah: ${schoolProfile.address}` },
-      { 'No': `Kepala Sekolah: ${schoolProfile.kepsek} ${schoolProfile.nip ? `(NIP: ${schoolProfile.nip})` : ''}` },
-      { 'No': `Diunduh Secara Otentik Pada: ${new Date().toLocaleString('id-ID')} WIB` },
-      { 'No': '' }, // Spacer row
-      { 
-        'No': 'RINGKASAN LAPORAN:', 
-        'NIS / ID': `Siswa Lunas: ${totalLunasCount} Orang`, 
-        'Nama Siswa': `Siswa Menunggak: ${totalMenunggakCount} Orang`,
-        'Tingkat Kelas': `Total Dana Setoran Masuk: Rp ${totalDanaMasuk.toLocaleString('id-ID')}`,
-        'Nominal SPP Perbulan': `Sisa Target Tunggakan: Rp ${totalTunggakan.toLocaleString('id-ID')}`,
-      },
-      { 'No': '' }, // Spacer row
-      {
-        'No': 'No',
-        'NIS / ID': 'NIS / ID',
-        'Nama Siswa': 'Nama Siswa',
-        'Tingkat Kelas': 'Tingkat Kelas',
-        'Nominal SPP Perbulan': 'Saran Nominal SPP Perbulan',
-        'Status Pembayaran': 'Status Pembayaran',
-        'Jumlah Setoran (Rp)': 'Jumlah Setoran (Rp)',
-        'Sisa Tagihan (Rp)': 'Sisa Tagihan (Rp)',
-        'Nama Orang Tua / Wali': 'Nama Orang Tua / Wali',
-        'No WhatsApp': 'No WhatsApp'
-      },
-      ...dataRows.map(row => ({
-        'No': String(row.No),
-        'NIS / ID': String(row['NIS / ID']),
-        'Nama Siswa': row['Nama Siswa'],
-        'Tingkat Kelas': row['Tingkat Kelas'],
-        'Nominal SPP Perbulan': row['Nominal SPP Perbulan'],
-        'Status Pembayaran': row['Status Pembayaran'],
-        'Jumlah Setoran (Rp)': row['Jumlah Setoran (Rp)'],
-        'Sisa Tagihan (Rp)': row['Sisa Tagihan (Rp)'],
-        'Nama Orang Tua / Wali': row['Nama Orang Tua / Wali'],
-        'No WhatsApp': row['No WhatsApp']
-      }))
-    ];
-
-    const worksheet = XLSX.utils.json_to_sheet(sheetData, { skipHeader: true });
-
-    // Format column widths beautifully
-    worksheet['!cols'] = [
-      { wch: 8 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, 
-      { wch: 25 }, { wch: 25 }, { wch: 22 }, { wch: 22 }, 
-      { wch: 25 }, { wch: 18 }
-    ];
-
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Laporan Atasan');
-    XLSX.writeFile(workbook, `Laporan_Rekap_SPP_${selectedRecapMonth.replace(' ', '_')}_${schoolProfile.name.split(' ').join('_')}.xlsx`);
-
-    setSuccessMsg(`Alhamdulillah! Laporan rekapitulasi SPP bulan ${selectedRecapMonth} berhasil diekspor untuk atasan.`);
-    setTimeout(() => setSuccessMsg(''), 5000);
-  };
-
   // Download template Excel with standard columns
   const handleDownloadTemplate = () => {
     const templateData = [
@@ -164,7 +39,9 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
         'No WhatsApp Wali (08...)': '081299998888',
         'Status Kepatuhan SPP': 'Lunas',
         'Jumlah Bulan Menunggak (0 jika lunas)': 0,
-        'Nominal SPP Perbulan': 250000
+        'Nominal SPP Perbulan': 250000,
+        'OKP Terbayar': 1250000,
+        'Pengembangan Terbayar': 2000000
       },
       {
         'NIS (Unik)': '3002',
@@ -175,7 +52,9 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
         'No WhatsApp Wali (08...)': '085733334444',
         'Status Kepatuhan SPP': 'Menunggak',
         'Jumlah Bulan Menunggak (0 jika lunas)': 2,
-        'Nominal SPP Perbulan': 200000
+        'Nominal SPP Perbulan': 200000,
+        'OKP Terbayar': 0,
+        'Pengembangan Terbayar': 500000
       }
     ];
 
@@ -192,36 +71,6 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
 
     XLSX.writeFile(workbook, 'Template_Siswa_SI_AMANAH.xlsx');
     setSuccessMsg('Alhamdulillah! Template Excel berhasil diunduh dengan kolom Nominal SPP Perbulan. Silakan isi data siswa baru.');
-    setTimeout(() => setSuccessMsg(''), 5000);
-  };
-
-  // Export current active students state to Excel
-  const handleExportDataSiswa = () => {
-    const exportData = students.map((s, index) => {
-      const activeSppFee = s.customSppFee || schoolProfile.sppFee;
-      return {
-        'No': index + 1,
-        'NIS / ID': s.id,
-        'Nama Siswa': s.name,
-        'Tingkat Kelas': s.grade,
-        'Jenis Kelamin': s.gender,
-        'Nama Orang Tua / Wali': s.parentName,
-        'No WhatsApp Wali': s.parentPhone,
-        'Nominal SPP Perbulan': activeSppFee,
-        'Status SPP': s.sppStatus,
-        'Durasi Tunggakan (Bulan)': s.outstandingMonths,
-        'Potensi Tagihan': s.sppStatus === 'Menunggak' ? `Rp ${(s.outstandingMonths * activeSppFee).toLocaleString('id-ID')}` : 'Rp 0'
-      };
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    const workbook = XLSX.utils.book_new();
-    const rawSheetName = `SI-AMANAH ${schoolProfile.name || 'Siswa'}`;
-    const safeSheetName = rawSheetName.slice(0, 31);
-    XLSX.utils.book_append_sheet(workbook, worksheet, safeSheetName);
-    XLSX.writeFile(workbook, `Data_Siswa_${(schoolProfile.name || 'Siswa').split(' ').join('_')}_SPP.xlsx`);
-    
-    setSuccessMsg('Alhamdulillah! Seluruh data siswa berhasil diekspor ke berkas excel.');
     setTimeout(() => setSuccessMsg(''), 5000);
   };
 
@@ -274,6 +123,21 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
             }
           }
 
+
+          let okpPaid = 0;
+          const rawOkp = row['OKP Terbayar'];
+          if (rawOkp !== undefined && rawOkp !== null && rawOkp !== '') {
+            const parsedOkp = Number(String(rawOkp).replace(/[^0-9]/g, ''));
+            if (!isNaN(parsedOkp)) okpPaid = parsedOkp;
+          }
+
+          let devPaid = 0;
+          const rawDev = row['Pengembangan Terbayar'];
+          if (rawDev !== undefined && rawDev !== null && rawDev !== '') {
+            const parsedDev = Number(String(rawDev).replace(/[^0-9]/g, ''));
+            if (!isNaN(parsedDev)) devPaid = parsedDev;
+          }
+
           if (!name) {
             throw new Error(`Baris ke-${index + 1} tidak memiliki Nama Siswa.`);
           }
@@ -288,7 +152,9 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
             sppStatus,
             outstandingMonths: sppStatus === 'Lunas' ? 0 : outstandingMonths,
             paymentHistory: sppStatus === 'Lunas' ? ['Mei 2026'] : [],
-            customSppFee
+            customSppFee,
+            okpPaid,
+            developmentPaid: devPaid
           };
         });
 
@@ -434,64 +300,7 @@ export default function ImportExportTab({ onImportSuccess, students, schoolProfi
         </div>
       )}
 
-      {/* Monthly Reporting / Deposit Recap card for superiors */}
-      <div className="bg-amber-50/50 border border-amber-200/80 p-6 rounded-3xl space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h4 className="font-extrabold text-slate-800 text-sm tracking-wide flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#d97706]" />
-              <span>Ekspor Rekap Setoran Bulanan (Setoran ke Atasan)</span>
-            </h4>
-            <p className="text-xs text-slate-500">
-              Menyusun dan mengekspor rincian setoran SPP lunas, nominal masuk, serta daftar tunggakan pada bulan tertentu untuk diserahkan kepada pihak yayasan atau pimpinan sekolah.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <select
-              id="recap_month_selector"
-              value={selectedRecapMonth}
-              onChange={(e) => setSelectedRecapMonth(e.target.value)}
-              className="text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
-            >
-              {getAllPaymentMonths().map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={handleDownloadRecap}
-              id="btn_download_monthly_recap"
-              className="bg-[#064e40] hover:bg-emerald-800 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 shadow-md shadow-emerald-50 shrink-0 border border-emerald-600"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-amber-400" />
-              <span>Unduh Rekap {selectedRecapMonth}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Export active inventory tool */}
-      <div className="bg-[#064e3b]/10 border border-[#064e3b]/30 p-6 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h4 className="font-bold text-slate-800 text-sm tracking-wide">Ekspor Saldo & Data Siswa {schoolProfile.name}</h4>
-          <p className="text-xs text-slate-500">
-            Unduh status administrasi keuangan seluruh murid saat ini sebagai cadangan lokal (Laporan SPP).
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleExportDataSiswa}
-          id="btn_export_active_database"
-          className="bg-[#d97706] hover:bg-amber-600 text-white text-xs md:text-sm font-bold py-3 px-5 rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 shrink-0 shadow-md border border-amber-400"
-        >
-          <FileSpreadsheet className="w-4 h-4 text-white" />
-          <span>Ekspor Data ke Excel</span>
-        </button>
-      </div>
 
     </div>
   );
