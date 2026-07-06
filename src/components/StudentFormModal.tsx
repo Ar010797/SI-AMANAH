@@ -11,7 +11,7 @@ import { GRADES } from '../data/mockData';
 interface StudentFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (student: Omit<Student, 'paymentHistory'>) => void;
+  onSave: (student: Student) => void;
   editingStudent: Student | null;
   schoolProfile: SchoolProfile;
 }
@@ -31,7 +31,10 @@ export default function StudentFormModal({
   const [parentPhone, setParentPhone] = useState('0812');
   const [sppStatus, setSppStatus] = useState<'Lunas' | 'Menunggak'>('Lunas');
   const [outstandingMonths, setOutstandingMonths] = useState(0);
+  const [paymentHistory, setPaymentHistory] = useState<string[]>([]);
   const [customSppFee, setCustomSppFee] = useState<number>(0);
+  const [okpPaid, setOkpPaid] = useState<number>(0);
+  const [devPaid, setDevPaid] = useState<number>(0);
 
   // Sync edit values
   useEffect(() => {
@@ -45,6 +48,9 @@ export default function StudentFormModal({
       setSppStatus(editingStudent.sppStatus);
       setOutstandingMonths(editingStudent.outstandingMonths);
       setCustomSppFee(editingStudent.customSppFee || 0);
+      setOkpPaid(editingStudent.okpPaid || 0);
+      setDevPaid(editingStudent.developmentPaid || 0);
+      setPaymentHistory(editingStudent.paymentHistory || []);
     } else {
       // Clear inputs for new student
       setId(Math.floor(1000 + Math.random() * 8999).toString()); // random NIS
@@ -56,6 +62,9 @@ export default function StudentFormModal({
       setSppStatus('Lunas');
       setOutstandingMonths(0);
       setCustomSppFee(0);
+      setOkpPaid(0);
+      setDevPaid(0);
+      setPaymentHistory([]);
     }
   }, [editingStudent, isOpen]);
 
@@ -82,7 +91,10 @@ export default function StudentFormModal({
       parentPhone,
       sppStatus,
       outstandingMonths: sppStatus === 'Lunas' ? 0 : outstandingMonths,
-      customSppFee: customSppFee > 0 ? customSppFee : undefined
+      customSppFee: customSppFee > 0 ? customSppFee : undefined,
+      okpPaid,
+      developmentPaid: devPaid,
+      paymentHistory
     });
   };
 
@@ -243,6 +255,68 @@ export default function StudentFormModal({
             </div>
           </div>
 
+          
+          {/* Edit SPP Terbayar (Riwayat) */}
+          <div className="border-t border-slate-100 pt-3">
+            <label className="block text-slate-500 font-bold text-[11px] uppercase tracking-wider mb-1.5">
+              Bulan SPP yang Sudah Lunas
+            </label>
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+              {['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'].map(m => {
+                const isPaid = paymentHistory.some(ph => ph.includes(m));
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      if (isPaid) {
+                        setPaymentHistory(prev => prev.filter(ph => !ph.includes(m)));
+                      } else {
+                        setPaymentHistory(prev => [...prev, m]);
+                      }
+                    }}
+                    className={`py-1.5 px-2 rounded-lg font-bold text-[10px] transition-all ${
+                      isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1.5 leading-normal">
+              Klik bulan untuk menambah/menghapus tagihan SPP yang sudah lunas (memperbaiki kesalahan input).
+            </p>
+          </div>
+
+          {/* Edit OKP & Pengembangan Manual */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-500 font-bold text-[11px] uppercase tracking-wider mb-1">
+                Koreksi OKP Terbayar (Rp)
+              </label>
+              <input
+                type="number"
+                value={okpPaid === 0 ? '' : okpPaid}
+                onChange={(e) => setOkpPaid(Math.max(0, parseInt(e.target.value) || 0))}
+                className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl py-2 px-3 text-xs md:text-sm focus:outline-none"
+                placeholder="cth. 500000"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-500 font-bold text-[11px] uppercase tracking-wider mb-1">
+                Koreksi Uang Dev (Rp)
+              </label>
+              <input
+                type="number"
+                value={devPaid === 0 ? '' : devPaid}
+                onChange={(e) => setDevPaid(Math.max(0, parseInt(e.target.value) || 0))}
+                className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl py-2 px-3 text-xs md:text-sm focus:outline-none"
+                placeholder="cth. 1000000"
+              />
+            </div>
+          </div>
+          
           {/* Tarif SPP Kustom Siswa Ini (Opsional) */}
           <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 animate-[fadeIn_0.2s_ease-out]">
             <label className="block text-slate-600 font-black text-[10px] uppercase tracking-widest mb-1">

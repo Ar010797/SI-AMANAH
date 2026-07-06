@@ -13,7 +13,8 @@ import {
   ShieldAlert, 
   Sparkles,
   PhoneCall,
-  Printer
+  Printer,
+  MessageCircle
 } from 'lucide-react';
 import { Student, SchoolProfile } from '../types';
 
@@ -63,7 +64,13 @@ export default function FinancialTab({ students, paymentHistory, schoolProfile }
     return { ...s, sppDebt, okpDebt, devDebt, totalDebt };
   }).filter(s => s.totalDebt > 0);
 
-  const printReceiptReport = () => {
+    const handleSendWAGroup = () => {
+    let msg = `Assalamu'alaikum Warahmatullahi Wabarakatuh\n\nYang Terhormat Bapak/Ibu Wali Murid *${schoolProfile.name}*,\n\nKami mengingatkan bahwa ini adalah awal bulan. Mohon kesediaannya untuk menyelesaikan administrasi (SPP/OKP/Pengembangan) demi kelancaran kegiatan belajar mengajar bulan ini.\n\nBagi yang telah melunasi, kami ucapkan Jazakumullah Khairan Katsiran.\nBagi yang belum, dapat menghubungi Admin/TU.\n\nTerima kasih atas kerja sama Bapak/Ibu.\n\nWassalamu'alaikum Warahmatullahi Wabarakatuh\n\n-- Keuangan Sekolah`;
+    const encoded = encodeURIComponent(msg);
+    window.open(`https://wa.me/?text=${encoded}`, '_blank');
+  };
+
+const printReceiptReport = () => {
     window.print();
   };
 
@@ -267,14 +274,24 @@ export default function FinancialTab({ students, paymentHistory, schoolProfile }
             <h3 className="font-extrabold text-[#064e3b] text-base">Ikhtisar Piutang Tunggakan Wali Murid</h3>
             <p className="text-xs text-slate-400 mt-0.5">Daftar siswa terhutang SPP untuk peninjauan administrasi</p>
           </div>
+          <div className="flex gap-2 btn-print no-print">
+          <button
+            type="button"
+            onClick={handleSendWAGroup}
+            className="bg-[#25D366] hover:bg-[#1ebd5b] text-white font-bold text-xs py-2 px-3 rounded-lg flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Kirim Pengingat Grup WA</span>
+          </button>
           <button
             type="button"
             onClick={printReceiptReport}
-            className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs py-2 px-3 rounded-lg flex items-center space-x-1 transition-all cursor-pointer shadow-sm btn-print"
+            className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs py-2 px-3 rounded-lg flex items-center space-x-1 transition-all cursor-pointer shadow-sm"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Cetak Saldo Piutang</span>
           </button>
+          </div>
         </div>
 
         <div className="w-full overflow-x-auto">

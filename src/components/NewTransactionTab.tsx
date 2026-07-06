@@ -70,7 +70,15 @@ export default function NewTransactionTab({ students, onVerifyPaymentSubmit, onS
   const totalSppAmount = selectedMonths.length * sppFee;
   const inputAmount = parseAmount(rawAmount);
 
-  const handleSubmitRequest = () => {
+    const handleResetForm = () => {
+    setSelectedStudent(null);
+    setSearchQuery('');
+    setRawAmount('');
+    setSelectedMonths([]);
+    setPaymentType('spp');
+  };
+
+const handleSubmitRequest = () => {
     if (!selectedStudent) {
       showToast('Pilih siswa terlebih dahulu.', 'error');
       return;
@@ -275,13 +283,22 @@ export default function NewTransactionTab({ students, onVerifyPaymentSubmit, onS
                   </div>
                 )}
 
-                <button
-                  onClick={handleSubmitRequest}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition-all shadow-md flex justify-center items-center gap-2 mt-4 cursor-pointer"
-                >
-                  <Save className="w-5 h-5" />
-                  <span>Proses & Simpan Transaksi</span>
-                </button>
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <button
+                    onClick={handleResetForm}
+                    className="w-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 font-bold py-3.5 rounded-xl transition-all border border-slate-200 hover:border-rose-200 flex justify-center items-center gap-2 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                    <span>Reset</span>
+                  </button>
+                  <button
+                    onClick={handleSubmitRequest}
+                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition-all shadow-md flex justify-center items-center gap-2 cursor-pointer"
+                  >
+                    <Save className="w-5 h-5" />
+                    <span>Simpan</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>

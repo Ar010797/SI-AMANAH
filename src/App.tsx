@@ -627,7 +627,7 @@ export default function App() {
   };
 
   // Add / Edit student Form saved handler
-  const handleSaveStudent = (data: Omit<Student, 'paymentHistory'>) => {
+  const handleSaveStudent = (data: Student) => {
     if (userSession?.role !== 'admin') {
       showToast('Akses ditolak!', 'error');
       return;
@@ -647,7 +647,7 @@ export default function App() {
       }
       const newStudent: Student = {
         ...data,
-        paymentHistory: data.sppStatus === 'Lunas' ? ['Mei 2026'] : []
+        paymentHistory: data.paymentHistory || []
       };
       newList = [newStudent, ...students];
       showToast(`Siswa baru ${data.name} berhasil didaftarkan.`, 'success');

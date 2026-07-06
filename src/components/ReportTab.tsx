@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   FileSpreadsheet, 
   Calendar,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Printer
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Student, SchoolProfile, calculateOkpTarget, calculateOkpYearlyRate } from '../types';
@@ -33,9 +34,9 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
     return Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
   };
 
-  const handleDownloadRecap = () => {
+  
+  const recapData = useMemo(() => {
     const fee = schoolProfile.sppFee;
-    
     let totalLunasCount = 0;
     let totalMenunggakCount = 0;
     let totalDanaMasukSPP = 0;
@@ -70,22 +71,48 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
       
       const totalSemua = paidAmountSPP + okp + pengembangan;
 
-      return [
-        index + 1,
-        s.id,
-        s.name,
-        s.grade,
+      return {
+        index: index + 1,
+        id: s.id,
+        name: s.name,
+        grade: s.grade,
         activeFee,
-        isPaid ? 'LUNAS (TERVERIFIKASI)' : 'BELUM BAYAR',
+        statusLabel: isPaid ? 'LUNAS (TERVERIFIKASI)' : 'BELUM BAYAR',
         paidAmountSPP,
-        billAmountSPP,
         okp,
         pengembangan,
         totalSemua,
-        s.parentName,
-        s.parentPhone
-      ];
+        billAmountSPP,
+        parentName: s.parentName,
+        parentPhone: s.parentPhone
+      };
     });
+
+    return {
+      totalLunasCount,
+      totalMenunggakCount,
+      totalDanaMasukSPP,
+      totalDanaMasukOKP,
+      totalDanaMasukPengembangan,
+      totalTunggakanSPP,
+      dataRows
+    };
+  }, [students, selectedRecapMonth, schoolProfile.sppFee]);
+
+  const handleDownloadRecap = () => {
+    const {
+      totalLunasCount,
+      totalMenunggakCount,
+      totalDanaMasukSPP,
+      totalTunggakanSPP,
+      totalDanaMasukOKP,
+      totalDanaMasukPengembangan,
+      dataRows
+    } = recapData;
+    
+    const sheetDataRows = dataRows.map(r => [
+      r.index, r.id, r.name, r.grade, r.activeFee, r.statusLabel, r.paidAmountSPP, r.billAmountSPP, r.okp, r.pengembangan, r.totalSemua, r.parentName, r.parentPhone
+    ]);
 
     const totalSemuaDana = totalDanaMasukSPP + totalDanaMasukOKP + totalDanaMasukPengembangan;
 
@@ -117,7 +144,7 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
         'Nama Orang Tua / Wali',
         'No WhatsApp'
       ],
-      ...dataRows
+      ...sheetDataRows
     ];
 
     const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
@@ -256,7 +283,11 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
     setTimeout(() => setSuccessMsg(''), 5000);
   };
 
-  return (
+    const handlePrintPDF = () => {
+    window.print();
+  };
+
+return (
     <div className="space-y-6 animate-[fadeIn_0.4s_ease]">
       {/* Tab Header */}
       <div className="bg-gradient-to-r from-emerald-800 to-teal-700 rounded-3xl p-6 md:p-8 text-white shadow-lg relative overflow-hidden">
@@ -320,7 +351,15 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
               className="bg-[#064e40] hover:bg-emerald-800 text-white text-xs font-extrabold py-2.5 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 shadow-md shadow-emerald-50 shrink-0 border border-emerald-600"
             >
               <FileSpreadsheet className="w-4 h-4 text-amber-400" />
-              <span>Unduh Rekap {selectedRecapMonth}</span>
+              <span>Unduh Rekap</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPDF}
+              className="bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold py-2.5 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 shadow-sm shrink-0 border border-slate-200"
+            >
+              <Printer className="w-4 h-4 text-slate-500" />
+              <span>Cetak PDF</span>
             </button>
           </div>
         </div>
@@ -346,6 +385,96 @@ export default function ReportTab({ students, schoolProfile }: ReportTabProps) {
           <FileSpreadsheet className="w-4 h-4 text-white" />
           <span>Download Laporan Piutang</span>
         </button>
+      </div>
+
+      {/* Printable Area (Hidden on Screen, Visible on Print) */}
+      <div className="hidden print:block absolute inset-0 bg-white z-[9999] p-8 text-black" style={{ minHeight: '100vh' }}>
+        <style>
+          {`
+            @media print {
+              body * {
+                visibility: hidden;
+              }
+              .print-container, .print-container * {
+                visibility: visible;
+              }
+              .print-container {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+              }
+              .no-print {
+                display: none !important;
+              }
+            }
+          `}
+        </style>
+        <div className="print-container space-y-6 max-w-4xl mx-auto font-sans">
+          {/* Header */}
+          <div className="text-center border-b-2 border-slate-800 pb-4 mb-6">
+            <h1 className="text-2xl font-black uppercase tracking-widest">{schoolProfile.name}</h1>
+            <p className="text-sm text-slate-600">{schoolProfile.address}</p>
+            <p className="text-sm text-slate-600">Telp: {schoolProfile.phone}</p>
+            <h2 className="text-lg font-bold mt-4 bg-slate-100 py-1 inline-block px-4 rounded-full border border-slate-300">
+              REKAPITULASI PEMBAYARAN SPP - BULAN {selectedRecapMonth.toUpperCase()}
+            </h2>
+          </div>
+          
+          {/* Summary stats */}
+          <div className="grid grid-cols-2 gap-4 mb-6 border border-slate-200 p-4 rounded-xl bg-slate-50">
+            <div>
+              <p className="text-xs font-bold text-slate-500">Total Siswa Lunas (Bulan Ini): <span className="text-emerald-700 text-sm">{recapData.totalLunasCount} Siswa</span></p>
+              <p className="text-xs font-bold text-slate-500">Total Siswa Menunggak: <span className="text-rose-700 text-sm">{recapData.totalMenunggakCount} Siswa</span></p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-bold text-slate-500">Total Dana Masuk SPP: <span className="text-slate-800 text-sm">Rp {recapData.totalDanaMasukSPP.toLocaleString('id-ID')}</span></p>
+              <p className="text-xs font-bold text-slate-500">Total Tunggakan SPP: <span className="text-rose-700 text-sm">Rp {recapData.totalTunggakanSPP.toLocaleString('id-ID')}</span></p>
+            </div>
+          </div>
+
+          {/* Table */}
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-100 border-y-2 border-slate-800 font-bold">
+                <th className="py-2 px-2">No</th>
+                <th className="py-2 px-2">NIS</th>
+                <th className="py-2 px-2">Nama Siswa</th>
+                <th className="py-2 px-2">Kelas</th>
+                <th className="py-2 px-2 text-right">Tarif (Rp)</th>
+                <th className="py-2 px-2">Status</th>
+                <th className="py-2 px-2 text-right">Masuk (Rp)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {recapData.dataRows.map((r) => (
+                <tr key={r.id}>
+                  <td className="py-2 px-2">{r.index}</td>
+                  <td className="py-2 px-2 font-mono">{r.id}</td>
+                  <td className="py-2 px-2 font-semibold">{r.name}</td>
+                  <td className="py-2 px-2">{r.grade}</td>
+                  <td className="py-2 px-2 text-right">{r.activeFee.toLocaleString('id-ID')}</td>
+                  <td className="py-2 px-2 font-bold">
+                    <span className={r.statusLabel.includes('LUNAS') ? 'text-emerald-700' : 'text-rose-700'}>
+                      {r.statusLabel}
+                    </span>
+                  </td>
+                  <td className="py-2 px-2 text-right font-mono font-bold text-slate-700">
+                    {r.paidAmountSPP.toLocaleString('id-ID')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          
+          {/* Footer Signature */}
+          <div className="mt-12 flex justify-end">
+            <div className="text-center w-48">
+              <p className="text-xs mb-16">Mengetahui,<br/>Bendahara {schoolProfile.name}</p>
+              <p className="text-sm font-bold border-b border-slate-400 pb-0.5">_______________________</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
